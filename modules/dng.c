@@ -1164,6 +1164,14 @@ void create_badpixel_bin()
         return;
     }
 
+    if (camera_info.state.mode_video || !is_raw_possible())
+    {
+        gui_mbox_init(LANG_ERROR,
+            (int)"RAW/DNG in Video/Auto gesperrt.\nBitte Modus P / Av / Tv / M nutzen\n(DNG 1.3 geht ohne badpixel.bin).",
+            MBOX_BTN_OK|MBOX_TEXT_CENTER, NULL);
+        return;
+    }
+
     running = 1;
 
     gui_set_mode(&altGuiHandler);

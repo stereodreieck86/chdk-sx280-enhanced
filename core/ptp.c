@@ -740,11 +740,29 @@ static int handle_ptp(
         while ( (r = fread(sb.buf,1,(t<sb.size)?t:sb.size,f)) > 0 )
         {
           t -= r;
-          data->send_data(data->handle,sb.buf,r,tmp,0,0,0);
+          if ( data->send_data(data->handle,sb.buf,r,tmp,0,0,0) )
+          {
+            ptp.code = PTP_RC_GeneralError;
+            break;
+          }
           tmp = 0;
         }
         fclose(f);
-        // XXX check that we actually read/send total_size bytes! (t == 0)
+        if ( total_size == 0 )
+        {
+          if ( !send_ptp_data(data,"",0) )
+          {
+            ptp.code = PTP_RC_GeneralError;
+          }
+        }
+        else if ( ptp.code == PTP_RC_OK && t != 0 )
+        {
+          if ( tmp != 0 )
+          {
+            send_ptp_data(data,"\0",1);
+          }
+          ptp.code = PTP_RC_GeneralError;
+        }
 
         ptp.num_param = 1;
         ptp.param1 = total_size;

@@ -749,6 +749,14 @@ void edge_overlay()
     if ((vid_get_viewport_width() > CAMERA_SCREEN_BM_WIDTH) || (vid_get_viewport_height() > CAMERA_SCREEN_BM_HEIGHT))
         return;
 
+    // Safety guard: Never run CPU-intensive edge convolution during video recording or shooting progress.
+    // This protects DryOS real-time I2C lens/zoom motor control (preventing E09/LensError.c 0x20000000)
+    // and prevents SD card write buffer starvation (preventing Speicherkartenfehler).
+    if (is_video_recording() || camera_info.state.state_shooting_progress == SHOOTING_PROGRESS_PROCESSING) {
+        reset_edge_overlay();
+        return;
+    }
+
     // Was the shutter fully pressed the last time we ran?
     // We use this to make sure that the user has released
     // the button before processing the next FullPress event.

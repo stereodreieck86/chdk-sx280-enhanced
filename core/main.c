@@ -337,7 +337,7 @@ void core_spytask()
             if (conf.show_histo)
                 libhisto->histogram_process();
 
-            if ((camera_info.state.gui_mode_none || camera_info.state.gui_mode_alt) && conf.edge_overlay_thresh && conf.edge_overlay_enable)
+            if (!is_video_recording() && (camera_info.state.gui_mode_none || camera_info.state.gui_mode_alt) && conf.edge_overlay_thresh && conf.edge_overlay_enable)
             {
                 // We need to skip first tick because stability
                 if (chdk_started_flag)
