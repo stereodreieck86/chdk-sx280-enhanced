@@ -89,6 +89,9 @@ static void gui_osd_calc_expo_param()
 
 void gui_osd_draw_dof(int is_osd_edit) 
 {
+    static int prev_dof_drawn = 0;
+    int cur_dof_drawn = 0;
+
     if (conf.show_dof != DOF_DONT_SHOW)
         shooting_update_dof_values();
 
@@ -98,6 +101,7 @@ void gui_osd_draw_dof(int is_osd_edit)
            (camera_info.state.mode_photo || camera_info.state.mode_shooting==MODE_STITCH)) ||
           ((camera_info.state.mode_video || is_video_recording()) && conf.show_values_in_video))))
     {
+        cur_dof_drawn = 1;
         twoColors col = user_color(conf.osd_color);
         twoColors valid_col = MAKE_COLOR(BG_COLOR(col), COLOR_GREEN);
         int i = 8, j;
@@ -125,10 +129,19 @@ void gui_osd_draw_dof(int is_osd_edit)
         sprintf_dist(osd_buf, camera_info.dof_values.hyperfocal_distance);
         draw_osd_string(conf.dof_pos, (++i)*FONT_WIDTH, FONT_HEIGHT, osd_buf, (f_ex && camera_info.dof_values.hyperfocal_valid)?valid_col:col, conf.dof_scale);
     }
+
+    if (prev_dof_drawn && !cur_dof_drawn)
+    {
+        draw_rectangle(conf.dof_pos.x, conf.dof_pos.y,
+                       conf.dof_pos.x + 24 * FONT_WIDTH,
+                       conf.dof_pos.y + 2 * FONT_HEIGHT - 1,
+                       MAKE_COLOR(COLOR_TRANSPARENT, COLOR_TRANSPARENT), RECT_BORDER0|DRAW_FILLED);
+    }
+    prev_dof_drawn = cur_dof_drawn;
 }
 
 //-------------------------------------------------------------------
-static short state_y, misc_y; //string row position
+static short state_y, misc_y, prev_state_y; //string row position
 
 static void gui_print_osd_state_string()
 {
@@ -204,6 +217,9 @@ static void gui_print_osd_dof_string_dist(const char * title, int value, short u
 //-------------------------------------------------------------------
 void gui_osd_draw_raw_info(int is_osd_edit) 
 {
+    static int prev_raw_drawn = 0;
+    int cur_raw_drawn = 0;
+
     if (is_osd_edit ||
         (conf.save_raw && conf.show_raw_state && 
          !camera_info.state.mode_video && !camera_info.state.is_shutter_half_press && 
@@ -222,6 +238,7 @@ void gui_osd_draw_raw_info(int is_osd_edit)
                 sprintf(osd_buf+strlen(osd_buf), ":%3d", raw_count);
             }
             draw_osd_string(conf.mode_raw_pos, 0, 0, osd_buf, col, conf.mode_raw_scale);
+            cur_raw_drawn = 1;
             if (++b > 12) b = 0;
         }
         else if (conf.raw_exceptions_warn)
@@ -229,6 +246,24 @@ void gui_osd_draw_raw_info(int is_osd_edit)
             gui_print_osd_state_string_chr(osd_buf," Disabled"); 
         }
     }
+
+    if (prev_raw_drawn && !cur_raw_drawn)
+    {
+        draw_rectangle(conf.mode_raw_pos.x, conf.mode_raw_pos.y,
+                       conf.mode_raw_pos.x + 10 * FONT_WIDTH,
+                       conf.mode_raw_pos.y + FONT_HEIGHT - 1,
+                       MAKE_COLOR(COLOR_TRANSPARENT, COLOR_TRANSPARENT), RECT_BORDER0|DRAW_FILLED);
+    }
+    prev_raw_drawn = cur_raw_drawn;
+
+    if (state_y < prev_state_y)
+    {
+        draw_rectangle(conf.mode_state_pos.x, conf.mode_state_pos.y + state_y,
+                       conf.mode_state_pos.x + 13 * FONT_WIDTH,
+                       conf.mode_state_pos.y + prev_state_y - 1,
+                       MAKE_COLOR(COLOR_TRANSPARENT, COLOR_TRANSPARENT), RECT_BORDER0|DRAW_FILLED);
+    }
+    prev_state_y = state_y;
 }
 
 //-------------------------------------------------------------------
@@ -406,6 +441,16 @@ static void gui_osd_draw_values(int is_osd_edit, int is_zebra)
             if (conf.values_show_luminance)             gui_print_osd_misc_string_float("B  :%d.%02d", 100, expo.b);
         }
     }
+
+    static int prev_misc_y = 0;
+    if (misc_y < prev_misc_y)
+    {
+        draw_rectangle(conf.values_pos.x, conf.values_pos.y + misc_y,
+                       conf.values_pos.x + 10 * FONT_WIDTH,
+                       conf.values_pos.y + prev_misc_y - 1,
+                       MAKE_COLOR(COLOR_TRANSPARENT, COLOR_TRANSPARENT), RECT_BORDER0|DRAW_FILLED);
+    }
+    prev_misc_y = misc_y;
 }
 
 //-------------------------------------------------------------------
@@ -1302,6 +1347,11 @@ void gui_draw_osd_elements(int is_osd_edit, int is_zebra)
             gui_osd_draw_ev(is_osd_edit);
         }
     }
+    else
+    {
+        state_y = 0;
+        gui_osd_draw_raw_info(0);
+    }
 
 #if CAM_EV_IN_VIDEO
     if (!is_zebra)
@@ -1359,6 +1409,10 @@ static void gui_default_draw(int force_redraw)
     {
         librawevhisto->erase();
     }
+
+    // Do not draw shooting OSD in playback mode (unless in ALT mode)
+    if (camera_info.state.mode_play)
+        return;
 
 #if !CAM_SHOW_OSD_IN_SHOOT_MENU
     if (!(conf.show_osd && (canon_menu_active==(int)&canon_menu_active-4) && (canon_shoot_menu_active==0))) return;

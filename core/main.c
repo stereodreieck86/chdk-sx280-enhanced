@@ -18,6 +18,7 @@
 #endif
 
 #include "kbd_common.h"
+#include "sx280_logger.h"
 
 //==========================================================
 
@@ -189,6 +190,8 @@ void core_spytask()
     for (i = 0; i < (int)(sizeof(chdk_dirs) / sizeof(char*)); i++)
         mkdir_if_not_exist(chdk_dirs[i]);
 
+    sx280_logger_boot();
+
     int no_modules_flag = stat("A/CHDK/MODULES/FSELECT.FLT",0) ? 1 : 0 ;
 
     // Calculate the value of get_tick_count() when the clock ticks over to the next second
@@ -337,7 +340,7 @@ void core_spytask()
             if (conf.show_histo)
                 libhisto->histogram_process();
 
-            if ((camera_info.state.gui_mode_none || camera_info.state.gui_mode_alt) && conf.edge_overlay_thresh && conf.edge_overlay_enable)
+            if (!is_video_recording() && (camera_info.state.gui_mode_none || camera_info.state.gui_mode_alt) && conf.edge_overlay_thresh && conf.edge_overlay_enable)
             {
                 // We need to skip first tick because stability
                 if (chdk_started_flag)
@@ -377,6 +380,9 @@ void core_spytask()
 
         // Process async module unload requests
         module_tick_unloader();
+
+        // Native SX280 Flight Recorder + Power Keepalive
+        sx280_logger_tick();
 
         msleep(20);
         chdk_started_flag=1;
