@@ -38,25 +38,33 @@ void  set_quality(int *struc){ // struc: addr of fw struct on stack
     int hgh = *(struc+BR_HI_OFS/4);
     if (conf.video_mode == 1) { // CBR mode
         hgh = hgh * bitrate_multi_a / bitrate_multi_b;
+#ifdef MAX_VIDEO_BITRATE
         if (hgh > MAX_VIDEO_BITRATE) hgh = MAX_VIDEO_BITRATE;
+#endif
         mid = (hgh > 400) ? hgh-100 : hgh-(hgh>>2);
         low = (mid > 400) ? mid-100 : mid-(mid>>2);
     }
     else if (conf.video_mode == 2) { // VBR HI mode
         hgh = hgh * bitrate_multi_a / bitrate_multi_b;
+#ifdef MAX_VIDEO_BITRATE
         if (hgh > MAX_VIDEO_BITRATE) hgh = MAX_VIDEO_BITRATE;
+#endif
         low = hgh * mbitrate_multi_a / mbitrate_multi_b;
         mid = (hgh-low > 400) ? hgh-100 : hgh-((hgh-low)>>2);
     }
     else if (conf.video_mode == 3) { // VBR MID mode
         hgh = hgh * bitrate_multi_a / bitrate_multi_b;
+#ifdef MAX_VIDEO_BITRATE
         if (hgh > MAX_VIDEO_BITRATE) hgh = MAX_VIDEO_BITRATE;
+#endif
         low = hgh * mbitrate_multi_a / mbitrate_multi_b;
         mid = (hgh + low) / 2;
     }
     else if (conf.video_mode == 4) { // VBR LOW mode
         hgh = hgh * bitrate_multi_a / bitrate_multi_b;
+#ifdef MAX_VIDEO_BITRATE
         if (hgh > MAX_VIDEO_BITRATE) hgh = MAX_VIDEO_BITRATE;
+#endif
         low = hgh * mbitrate_multi_a / mbitrate_multi_b;
         mid = (hgh-low > 400) ? low+100 : low+((hgh-low)>>2);
     }
