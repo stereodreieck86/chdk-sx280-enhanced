@@ -4,8 +4,11 @@
 #define BR_MID_OFS 0x30
 #define BR_HI_OFS  0x28
 
-// maximum allowed bitrate that doesn't crash the camera
-#define MAX_VIDEO_BITRATE 35040
+// Upstream 35040 kbps cap removed (unrestricted CHDK video bitrate scaling)
+// 102B/102C stock bases: 1080p60=35000 kbps, 1080p30=24000 kbps, 720p I-Frame=40000 kbps, 720p30=8000 kbps
+// Ring buffer: 31.5 MiB / 23.75 MiB (1920px), 6 MiB writes; SDIODriver supports UHS-I (SDXC/UHSEnable)
+// NOTE: Sustained throughput >~50 Mbps on UHS-I U3/V30 cards is NOT TESTED yet; standard 32GB card topped out at ~24-49 Mbps (ISSUE-13).
+#undef MAX_VIDEO_BITRATE
 
 #define FW_SHORT_TIME_LIMIT 30      // unlocking fw time limits below this require user permission (seconds)
 #define SHORT_TIME_LIMIT 300        // raised time limit for movie modes that have more restricted fw time limits
