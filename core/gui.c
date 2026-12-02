@@ -2206,6 +2206,285 @@ CMenu root_menu = {0x20,LANG_MENU_MAIN_TITLE, root_menu_items };
 
 //-------------------------------------------------------------------
 
+int gui_menu_item_disabled(const CMenuItem *mi)
+{
+    if (!mi || mi->text == 0)
+        return 0;
+
+    switch (mi->text)
+    {
+#if defined(PLATFORMID) && (PLATFORMID == 12895 || PLATFORMID == 12896)
+    // --- Permanently hardware/firmware impossible on SX280 HS / SX270 HS ---
+    // platform/sx280hs/shooting.c defines MODE_AUTO | MODE_DISABLE_RAW -> is_raw_possible() is always 0
+    case LANG_MENU_RAW_SAVE_IN_AUTO:
+        return 1;
+#endif
+
+    // --- RAW / DNG ---
+    case LANG_MENU_BADPIXEL_CREATE:
+        return !(camera_info.state.mode_rec && !camera_info.state.mode_video && is_raw_possible());
+
+    case LANG_MENU_OSD_RAW_EXCEPTIONS_PARAMS:
+    case LANG_MENU_RAW_FIRST_ONLY:
+    case LANG_MENU_RAW_SAVE_IN_DIR:
+    case LANG_MENU_RAW_PREFIX:
+    case LANG_MENU_RAW_EXTENSION:
+    case LANG_MENU_RAW_CACHED:
+    case LANG_MENU_RAW_TIMER:
+    case LANG_MENU_DNG_FORMAT:
+    case LANG_MENU_OSD_RAW_STATE_PARAMS:
+    case LANG_MENU_RAW_SAVE_IN_VIDEO:
+    case LANG_MENU_RAW_SAVE_IN_BURST:
+    case LANG_MENU_RAW_SAVE_IN_TIMER:
+    case LANG_MENU_RAW_SAVE_IN_EDGEOVERLAY:
+    case LANG_MENU_RAW_WARN:
+        return !conf.save_raw;
+
+    case LANG_MENU_RAW_DNG_EXT:
+    case LANG_MENU_DNG_VERSION:
+    case LANG_MENU_DNG_CROP_SIZE:
+        return (!conf.save_raw || !conf.dng_raw);
+
+    case LANG_MENU_OSD_SHOW_RAW_STATE:
+        return !conf.save_raw;
+
+    case LANG_MENU_OSD_SHOW_REMAINING_RAW:
+    case LANG_MENU_OSD_RAW_TRESHOLD:
+        return (!conf.save_raw || !conf.show_raw_state);
+
+    // --- Video ---
+    case LANG_MENU_VIDEO_BITRATE:
+        return (conf.video_mode == 0);
+
+#ifdef CAM_MOVIEREC_NEWSTYLE
+    case LANG_MENU_VIDEO_VBR_MIN:
+        return (conf.video_mode <= 1);
+#endif
+
+    case LANG_MENU_OSD_SHOW_VIDEO_REFRESH:
+        return (conf.show_movie_time == 0);
+
+    // --- Extra Photo Operations / Overrides ---
+    case LANG_MENU_TV_ENUM_TYPE:
+    case LANG_MENU_OVERRIDE_TV_VALUE:
+    case LANG_MENU_OVERRIDE_AV_VALUE:
+    case LANG_MENU_OVERRIDE_ISO_VALUE:
+    case LANG_MENU_MISC_FAST_EV:
+        return (conf.override_disable == 1);
+
+    case LANG_MENU_OVERRIDE_SUBJ_DIST_VALUE:
+        return (conf.override_disable == 1) ||
+               (camera_info.state.mode_rec && !camera_info.state.mode_video && !shooting_can_focus());
+
+#ifdef OPT_CURVES
+    case LANG_MENU_CURVE_PARAM:
+        return (conf.override_disable == 1);
+    case LANG_MENU_CURVE_LOAD:
+        return (conf.override_disable == 1 || conf.curve_enable != 1);
+#endif
+
+    // --- Bracketing ---
+    case LANG_MENU_BRACKET_IN_CONTINUOUS:
+    case LANG_MENU_TV_BRACKET_VALUE:
+    case LANG_MENU_AV_BRACKET_VALUE:
+    case LANG_MENU_ISO_BRACKET_VALUE:
+    case LANG_MENU_BRACKET_TYPE:
+    case LANG_MENU_CLEAR_BRACKET_VALUES:
+        return !autoiso_and_bracketing_overrides_are_enabled;
+
+    case LANG_MENU_SUBJ_DIST_BRACKET_VALUE:
+        return !autoiso_and_bracketing_overrides_are_enabled ||
+               (camera_info.state.mode_rec && !camera_info.state.mode_video && !shooting_can_focus());
+
+    case LANG_MENU_BRACKETING_ADD_RAW_SUFFIX:
+        return (!autoiso_and_bracketing_overrides_are_enabled || !conf.save_raw);
+
+    // --- AutoISO ---
+    case LANG_MENU_AUTOISO:
+    case LANG_MENU_AUTOISO_ENABLED:
+        return !autoiso_and_bracketing_overrides_are_enabled;
+
+    case LANG_MENU_AUTOISO_MIN_SHUTTER:
+    case LANG_MENU_AUTOISO_MIN_ISO:
+    case LANG_MENU_AUTOISO_MAX_ISO_AUTO:
+    case LANG_MENU_AUTOISO_MIN_SHUTTER2:
+    case LANG_MENU_AUTOISO_OVEREXP_EV:
+        return (!autoiso_and_bracketing_overrides_are_enabled || !conf.autoiso_enable);
+
+    case LANG_MENU_AUTOISO_USER_FACTOR:
+    case LANG_MENU_AUTOISO_IS_FACTOR:
+        return (!autoiso_and_bracketing_overrides_are_enabled || !conf.autoiso_enable || conf.autoiso_shutter_enum != 0);
+
+    case LANG_MENU_AUTOISO_MAX_ISO2:
+        return (!autoiso_and_bracketing_overrides_are_enabled || !conf.autoiso_enable || conf.autoiso2_shutter_enum == 0);
+
+    case LANG_MENU_AUTOISO_OVEREXP_THRES:
+        return (!autoiso_and_bracketing_overrides_are_enabled || !conf.autoiso_enable || conf.overexp_ev_enum == 0);
+
+    // --- Edge Overlay ---
+    case LANG_MENU_EDGE_FILTER:
+    case LANG_MENU_EDGE_PANO:
+    case LANG_MENU_EDGE_SHOW:
+    case LANG_MENU_EDGE_OVERLAY_TRESH:
+    case LANG_MENU_EDGE_PLAY:
+    case LANG_MENU_EDGE_SAVE:
+    case LANG_MENU_EDGE_ZOOM:
+    case LANG_MENU_EDGE_LOAD:
+        return !conf.edge_overlay_enable;
+
+    case LANG_MENU_EDGE_PANO_OVERLAP:
+        return (!conf.edge_overlay_enable || conf.edge_overlay_pano == 0 || conf.edge_overlay_pano == 5);
+
+    // --- Histogram & RAW EV Histogram ---
+    case LANG_MENU_HISTO_LAYOUT:
+    case LANG_MENU_HISTO_MODE:
+    case LANG_MENU_HISTO_EXP:
+    case LANG_MENU_HISTO_IGNORE_PEAKS:
+    case LANG_MENU_HISTO_MAGNIFY:
+    case LANG_MENU_HISTO_SHOW_EV_GRID:
+        return !conf.show_histo;
+
+    case LANG_MENU_RAW_EV_HISTO_UNDER_THRESH:
+    case LANG_MENU_RAW_EV_HISTO_OVER_THRESH:
+    case LANG_MENU_RAW_EV_HISTO_ETTR_PCT:
+    case LANG_MENU_RAW_EV_HISTO_SAVE_LOG:
+    case LANG_MENU_RAW_EV_HISTO_SAVE_FOR_IMG:
+    case LANG_MENU_RAW_EV_HISTO_WIDTH:
+    case LANG_MENU_RAW_EV_HISTO_HEIGHT:
+    case LANG_MENU_RAW_EV_HISTO_XSTEP:
+    case LANG_MENU_RAW_EV_HISTO_YSTEP:
+        return !conf.raw_ev_histo_enable;
+
+    // --- Zebra (note: LANG_MENU_ZEBRA_OVER is shared with AutoISO overexp threshold) ---
+    case LANG_MENU_ZEBRA_OVER:
+        if (mi->value == &conf.autoiso2_over)
+            return (!autoiso_and_bracketing_overrides_are_enabled || !conf.autoiso_enable || conf.overexp_ev_enum == 0);
+        return !conf.zebra_draw;
+
+    case LANG_MENU_ZEBRA_MODE:
+    case LANG_MENU_ZEBRA_UNDER:
+    case LANG_MENU_ZEBRA_RESTORE_SCREEN:
+    case LANG_MENU_ZEBRA_DRAW_OVER:
+    case LANG_MENU_ZEBRA_MULTICHANNEL:
+        return !conf.zebra_draw;
+
+    case LANG_MENU_ZEBRA_RESTORE_OSD:
+        return (!conf.zebra_draw || !conf.zebra_restore_screen);
+
+    // --- OSD & Submenus ---
+    case LANG_MENU_OSD_TEMP_FAHRENHEIT:
+        return !conf.show_temp;
+
+    case LANG_MENU_SHOW_VALUES_IN_VIDEO:
+    case LANG_MENU_VALUES_SHOW_ZOOM:
+    case LANG_MENU_VALUES_SHOW_REAL_APERTURE:
+    case LANG_MENU_VALUES_SHOW_REAL_ISO:
+    case LANG_MENU_VALUES_SHOW_MARKET_ISO:
+    case LANG_MENU_VALUES_SHOW_EV_SETED:
+    case LANG_MENU_VALUES_SHOW_EV_MEASURED:
+    case LANG_MENU_VALUES_SHOW_BV_SETED:
+    case LANG_MENU_VALUES_SHOW_BV_MEASURED:
+    case LANG_MENU_VALUES_SHOW_OVEREXPOSURE:
+    case LANG_MENU_SHOW_CANON_OVEREXPOSURE:
+    case LANG_MENU_VALUES_SHOW_LUMINANCE:
+        return !conf.show_values;
+
+    case LANG_MENU_OSD_ZOOM_VALUE:
+        return (!conf.show_values || !conf.values_show_zoom);
+
+    case LANG_MENU_OSD_ZOOM_SCALE:
+        return (!conf.show_values || !conf.values_show_zoom || conf.zoom_value != ZOOM_SHOW_EFL);
+
+    case LANG_MENU_SHOW_ISO_ONLY_IN_AUTOISO_MODE:
+        return (!conf.show_values || (!conf.values_show_real_iso && !conf.values_show_market_iso));
+
+    case LANG_MENU_DOF_SUBJ_DIST_AS_NEAR_LIMIT:
+    case LANG_MENU_DOF_USE_EXIF_SUBJ_DIST:
+        return (conf.show_dof == DOF_DONT_SHOW);
+
+    case LANG_MENU_DOF_SUBJ_DIST_IN_MISC:
+    case LANG_MENU_DOF_NEAR_LIMIT_IN_MISC:
+    case LANG_MENU_DOF_FAR_LIMIT_IN_MISC:
+    case LANG_MENU_DOF_HYPERFOCAL_IN_MISC:
+    case LANG_MENU_DOF_DEPTH_LIMIT_IN_MISC:
+        return (!conf.show_values || (conf.show_dof != DOF_SHOW_IN_MISC && conf.show_dof != DOF_SHOW_IN_MISC_EX));
+
+    case LANG_MENU_OSD_CLOCK_FORMAT:
+    case LANG_MENU_OSD_CLOCK_HALFPRESS:
+        return !conf.show_clock;
+
+    case LANG_MENU_OSD_CLOCK_INDICATOR:
+        return (!conf.show_clock || conf.clock_format == 0);
+
+    case LANG_MENU_SPACE_BAR_SIZE:
+    case LANG_MENU_SPACE_BAR_WIDTH:
+        return !conf.space_bar_show;
+
+    case LANG_MENU_SPACE_WARN_PERCENT:
+        return (conf.space_warn_type != 0);
+
+    case LANG_MENU_SPACE_WARN_MB:
+        return (conf.space_warn_type != 1);
+
+    // --- USB Remote ---
+    case LANG_MENU_REMOTE_DEVICE:
+    case LANG_MENU_REMOTE_LOGIC:
+    case LANG_MENU_SYNCH_ENABLE:
+    case LANG_MENU_SCRIPT_START_ENABLE:
+        return !conf.remote_enable;
+
+    case LANG_MENU_SYNCH_DELAY_VALUE:
+        return (!conf.remote_enable || !conf.synch_enable);
+
+    // --- Menu, Font, Grid, Reader, Debug ---
+    case LANG_MENU_USER_MENU_AS_ROOT:
+    case LANG_MENU_USER_MENU_EDIT:
+        return !conf.user_menu_enable;
+
+    case LANG_MENU_SHOW_ALT_HELP_DELAY:
+        return !conf.show_alt_helper;
+
+    case LANG_MENU_VIS_MENU_SYMBOL_FONT:
+    case LANG_MENU_VIS_MENU_SYMBOL_TEXT:
+    case LANG_MENU_VIS_MENU_SYMBOL_BKG:
+        return !conf.menu_symbol_enable;
+
+    case LANG_MENU_GRID_FORCE_COLOR:
+        return !conf.show_grid_lines;
+
+    case LANG_MENU_GRID_COLOR_LINE:
+    case LANG_MENU_GRID_COLOR_FILL:
+        return (!conf.show_grid_lines || !conf.grid_force_color);
+
+    case LANG_MENU_READ_AUTOSCROLL_DELAY:
+        return !conf.reader_autoscroll;
+
+#ifdef CAM_HAS_GPS
+    // --- GPS ---
+#if defined(PLATFORMID) && (PLATFORMID == 12895)
+    // sx280hs camera_jpeg_current_gps() returns an empty struct; playback EXIF GPS navigation cannot resolve target photo coordinates
+    case LANG_MENU_GPS_NAVI_SHOW:
+        return 1;
+#endif
+    case LANG_MENU_GPS_COMPASS_SHOW:
+    case LANG_MENU_GPS_NAVI_HOME:
+    case LANG_MENU_GPS_TRACK_START:
+        return !conf.gps_on_off;
+#endif
+
+#ifdef OPT_DEBUGGING
+    case LANG_MENU_DEBUG_PROPCASE_PAGE:
+        return (conf.debug_display != DEBUG_DISPLAY_PROPS &&
+                conf.debug_display != DEBUG_DISPLAY_PARAMS &&
+                conf.debug_display != DEBUG_DISPLAY_UIPROPS);
+#endif
+    }
+
+    return 0;
+}
+
+//-------------------------------------------------------------------
+
 const char* gui_on_off_enum(int change, int *conf_val)
 {
     static const char* modes[]={ "Off", "On"};
