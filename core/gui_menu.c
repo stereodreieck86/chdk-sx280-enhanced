@@ -98,6 +98,8 @@ static int increment_factor()
 {
     // Increase int_incr
     // Returns 1 if value changed.
+    if (gui_menu_curr_item < 0)
+        return 0;
 
     // Get info about the current menu item
     int item_flags = curr_menu->menu[gui_menu_curr_item].type;
@@ -191,6 +193,81 @@ CMenu* get_curr_menu()
 }
 
 //-------------------------------------------------------------------
+static int gui_menu_rows()
+{
+    int n;
+    // Count the number of rows in current menu
+    for(n = 0; !is_menu_end(n); n++);
+    return n;
+}
+
+static int isText(int n)
+{
+    return (
+            (curr_menu->menu[n].type & MENUITEM_MASK) == MENUITEM_TEXT ||
+            (curr_menu->menu[n].type & MENUITEM_MASK) == MENUITEM_ERROR ||
+            (curr_menu->menu[n].type & MENUITEM_MASK) == MENUITEM_WARNING ||
+            (curr_menu->menu[n].type & MENUITEM_MASK) == MENUITEM_SEPARATOR
+           );
+}
+
+static int isDisabled(int n)
+{
+    int t;
+    if (!curr_menu || n < 0)
+        return 0;
+    t = curr_menu->menu[n].type;
+    switch (t & MENUITEM_MASK)
+    {
+    case MENUITEM_UP:
+    case MENUITEM_TEXT:
+    case MENUITEM_SEPARATOR:
+    case MENUITEM_ERROR:
+    case MENUITEM_WARNING:
+        return 0;
+    }
+    if (curr_menu->menu[n].text == 0)
+        return 0;
+    if (t & MENUITEM_F_DISABLED)
+        return 1;
+    return gui_menu_item_disabled(&curr_menu->menu[n]);
+}
+
+static int isNonSelectable(int n)
+{
+    return isText(n) || isDisabled(n);
+}
+
+static void ensure_valid_selection()
+{
+    if (!curr_menu)
+        return;
+    int rows = gui_menu_rows();
+    if (rows <= 0)
+    {
+        gui_menu_curr_item = -1;
+        gui_menu_top_item = 0;
+        return;
+    }
+    if (gui_menu_curr_item >= rows)
+        gui_menu_curr_item = rows - 1;
+    if (gui_menu_curr_item >= 0 && isNonSelectable(gui_menu_curr_item))
+    {
+        int i;
+        for (i = 0; i < rows; i++)
+        {
+            int idx = (gui_menu_curr_item + i) % rows;
+            if (!isNonSelectable(idx))
+            {
+                gui_menu_curr_item = idx;
+                return;
+            }
+        }
+        gui_menu_curr_item = -1;
+    }
+}
+
+//-------------------------------------------------------------------
 void gui_menu_init(CMenu *menu_ptr) {
 
     gui_user_menu_flag = 0;
@@ -202,6 +279,7 @@ void gui_menu_init(CMenu *menu_ptr) {
             gui_menu_set_curr_menu(menu_ptr, 0, -1);
         gui_menu_stack_ptr = 0;
     }
+    ensure_valid_selection();
 
     // find width of widest digit char
     len_int = 0;
@@ -223,15 +301,6 @@ void gui_menu_init(CMenu *menu_ptr) {
     int_incr = 1;
 
     gui_menu_redraw=2;
-}
-
-//-------------------------------------------------------------------
-static int gui_menu_rows()
-{
-    int n;
-    // Count the number of rows in current menu
-    for(n = 0; !is_menu_end(n); n++);
-    return n;
 }
 
 //-------------------------------------------------------------------
@@ -269,6 +338,7 @@ void gui_menu_back()
     {
         gui_menu_stack_ptr--;
         gui_menu_set_curr_menu(gui_menu_stack[gui_menu_stack_ptr].menu, gui_menu_stack[gui_menu_stack_ptr].toppos, gui_menu_stack[gui_menu_stack_ptr].curpos);
+        ensure_valid_selection();
         gui_menu_erase_and_redraw();
     }
     else
@@ -395,16 +465,6 @@ static void update_enum_value(const CMenuItem *mi, int direction)
     gui_menu_redraw=1;
 }
 
-static int isText(int n)
-{
-    return (
-            (curr_menu->menu[n].type & MENUITEM_MASK) == MENUITEM_TEXT ||
-            (curr_menu->menu[n].type & MENUITEM_MASK) == MENUITEM_ERROR ||
-            (curr_menu->menu[n].type & MENUITEM_MASK) == MENUITEM_WARNING ||
-            (curr_menu->menu[n].type & MENUITEM_MASK) == MENUITEM_SEPARATOR
-           );
-}
-
 // Open a sub-menu
 void gui_activate_sub_menu(CMenu *sub_menu)
 {
@@ -417,10 +477,7 @@ void gui_activate_sub_menu(CMenu *sub_menu)
     if (conf.menu_select_first_entry)
     {
         gui_menu_set_curr_menu(sub_menu, 0, 0);
-        if (isText(gui_menu_curr_item))
-        {
-            ++gui_menu_curr_item;
-        }
+        ensure_valid_selection();
     }
     else 
         gui_menu_set_curr_menu(sub_menu, 0, -1);
@@ -453,12 +510,16 @@ static void select_proc()
 static void gui_menu_updown(int increment)
 {
     int c, j;
+    int rows = gui_menu_rows();
+    if (rows <= 0)
+        return;
 
     // Determine number of rows to move (1 or 4)
     if (camera_info.state.is_shutter_half_press || kbd_is_key_pressed(KEY_ZOOM_IN) || kbd_is_key_pressed(KEY_ZOOM_OUT)) c=4; else c=1;
 
     for (j = 0; j < c; ++j)
     {
+        int steps = 0;
         do
         {
             // Move to next or previous row
@@ -466,10 +527,10 @@ static void gui_menu_updown(int increment)
 
             if (gui_menu_curr_item < 0)                                     // Off top, move to bottom
             {
-                gui_menu_curr_item = gui_menu_rows() - 1;
+                gui_menu_curr_item = rows - 1;
                 gui_menu_top_item = gui_menu_curr_item - num_lines + 1;
             }
-            else if (gui_menu_curr_item >= gui_menu_rows())                 // Off bottom, move to top
+            else if (gui_menu_curr_item >= rows)                            // Off bottom, move to top
             {
                 gui_menu_curr_item = gui_menu_top_item = 0;
             }
@@ -478,7 +539,7 @@ static void gui_menu_updown(int increment)
                 if (gui_menu_curr_item - gui_menu_top_item >= num_lines - 1)
                 {
                     gui_menu_top_item = gui_menu_curr_item - num_lines + 2;
-                    if (gui_menu_top_item + num_lines > gui_menu_rows()) gui_menu_top_item = gui_menu_rows() - num_lines;
+                    if (gui_menu_top_item + num_lines > rows) gui_menu_top_item = rows - num_lines;
                 }
             }
             else                                                            // Still in menu, and moving up, adjust scroll
@@ -489,7 +550,12 @@ static void gui_menu_updown(int increment)
 
             // Check in case scroll moved off top of menu
             if (gui_menu_top_item < 0) gui_menu_top_item = 0;
-        } while (isText(gui_menu_curr_item));
+            if (++steps >= rows && isNonSelectable(gui_menu_curr_item))
+            {
+                gui_menu_curr_item = -1;
+                return;
+            }
+        } while (isNonSelectable(gui_menu_curr_item));
 
         // Reset amount to increment integer values by
         int_incr = 1;
@@ -506,6 +572,8 @@ static void gui_menu_updown(int increment)
 static void gui_menu_leftright(int direction)
 {
     if (gui_menu_curr_item >= 0) {
+        if (isDisabled(gui_menu_curr_item))
+            return;
         switch (curr_menu->menu[gui_menu_curr_item].type & MENUITEM_MASK){
             case MENUITEM_INT:
                 update_int_value(&curr_menu->menu[gui_menu_curr_item],direction);
@@ -558,7 +626,7 @@ static int gui_menu_touch_handler(int tx, int ty)
     if ((tx >= x) && (ty >= y) && (tx < (x + w)) && (ty < (y + h)))
     {
         int r = ((ty - y) / rbf_font_height()) + gui_menu_top_item;
-        if (!isText(r))
+        if (r >= 0 && r < count && !isNonSelectable(r))
         {
             if (gui_menu_curr_item != r)
             {
@@ -601,7 +669,7 @@ static int gui_menu_kbd_process() {
             gui_menu_leftright(1);
             break;
         case KEY_SET:
-            if (gui_menu_curr_item >= 0) {
+            if (gui_menu_curr_item >= 0 && !isDisabled(gui_menu_curr_item)) {
                 switch (curr_menu->menu[gui_menu_curr_item].type & MENUITEM_MASK){
                     case MENUITEM_INT:
                         if (camera_info.state.is_shutter_half_press)
@@ -650,6 +718,7 @@ static int gui_menu_kbd_process() {
             break;
         case KEY_SHOOT_FULL:                                // run script directly from User Menu ?
             if(    (gui_menu_curr_item >= 0) 
+                && !isDisabled(gui_menu_curr_item)
                 && ((curr_menu->menu[gui_menu_curr_item].type & MENUITEM_MASK) == MENUITEM_PROC)
                 &&  (curr_menu->menu[gui_menu_curr_item].value == (int *)gui_load_user_menu_script ))
                     select_proc();
@@ -727,6 +796,7 @@ static void gui_menu_draw_initial()
 
 // Local variables used by menu draw functions
 static int imenu, yy, xx;
+static int imenu_disabled;
 static twoColors cl, cl_symbol;
 
 // Common code extracted from gui_menu_draw for displaying the symbol on the left
@@ -747,7 +817,7 @@ static int gui_menu_draw_symbol()
 
 static void gui_set_int_cursor(int offset)
 {
-    if (gui_menu_curr_item==imenu)
+    if (!imenu_disabled && gui_menu_curr_item==imenu)
     {
         int n = int_incr;
         while (n > 1)
@@ -765,7 +835,7 @@ static void gui_menu_draw_value(const char *str, int len_str)
     int sw = gui_menu_draw_symbol();
     xx += rbf_draw_string_len(xx, yy, w-len_space*2-len_br-len_str-sw, lang_str(curr_menu->menu[imenu].text), cl);
     xx += rbf_draw_string(xx, yy, " [", cl);
-    if (gui_menu_curr_item==imenu)
+    if (!imenu_disabled && gui_menu_curr_item==imenu)
     {
         if (len_str == len_int)
             gui_set_int_cursor(4);
@@ -872,43 +942,46 @@ static void gui_menu_draw_state_value(CMenuItem *c)
     case MENUITEM_ENUM:
         if (c[0].change_function)
             ch = c[0].change_function(0, c[0].arg);
-        if ((c[0].type & MENUITEM_HHMMSS) && (gui_menu_curr_item==imenu))
+        if (!imenu_disabled && gui_menu_curr_item==imenu)
         {
-            switch (int_incr)
+            if (c[0].type & MENUITEM_HHMMSS)
             {
-            case 1:
-                rbf_enable_cursor(5,6);
-                break;
-            case 10:
-                rbf_enable_cursor(2,3);
-                break;
-            default:
-                rbf_enable_cursor(0,0);
-                break;
+                switch (int_incr)
+                {
+                case 1:
+                    rbf_enable_cursor(5,6);
+                    break;
+                case 10:
+                    rbf_enable_cursor(2,3);
+                    break;
+                default:
+                    rbf_enable_cursor(0,0);
+                    break;
+                }
             }
-        }
-        else if (c[0].type & MENUITEM_DECIMAL)
-        {
-            if (int_incr == 100000)
-                rbf_enable_cursor(0,0);     // Skip decimal point if incrementing leftmost digit
+            else if (c[0].type & MENUITEM_DECIMAL)
+            {
+                if (int_incr == 100000)
+                    rbf_enable_cursor(0,0);     // Skip decimal point if incrementing leftmost digit
+                else
+                    gui_set_int_cursor(6);
+            }
+            else if (c[0].type & MENUITEM_SD_INT)
+            {
+                if (isdigit(ch[strlen(ch)-1]))
+                    gui_set_int_cursor(6);
+            }
             else
-                gui_set_int_cursor(6);
-        }
-        else if (c[0].type & MENUITEM_SD_INT)
-        {
-            if (isdigit(ch[strlen(ch)-1]))
-                gui_set_int_cursor(6);
-        }
-        else if (gui_menu_curr_item==imenu)
-        {
-            rbf_enable_cursor(0,6);
+            {
+                rbf_enable_cursor(0,6);
+            }
         }
         break;
     case MENUITEM_ENUM2:
         if (c[0].value)
         {
             ch = lang_str(c->estr[*c->value]);
-            if (gui_menu_curr_item==imenu)
+            if (!imenu_disabled && gui_menu_curr_item==imenu)
                 rbf_enable_cursor(0,6);
         }
         break;
@@ -959,18 +1032,30 @@ static void gui_menu_draw(int enforce_redraw)
             extern void set_tv_override_menu(CMenuItem *mi);
             set_tv_override_menu((CMenuItem*)&curr_menu->menu[imenu]);
 
-            cl = user_color((gui_menu_curr_item==imenu) ? conf.menu_cursor_color : conf.menu_color);
-            /*
-            * When cursor is over a symbol, force symbol background color to be the menu cursor color but
-            * keep the symbol color user defined.
-            * old method was to set the symbol color to the symbol background color when the cursor highlighted it.
-            * This method allows the user to have any symbol color and background color they want with the restriction
-            * that the symbol background color will match the rest of the line when the cursor highlights it.
-            * It creates a nice consistent look especially when the symbol color matches the menu text color.
-            * without this mod, there is no way to ever make the symbol color match the color of the rest of text menu line
-            * when the cursor highlights a line.
-            */
-            cl_symbol = (gui_menu_curr_item==imenu) ? MAKE_COLOR(BG_COLOR(cl),FG_COLOR(user_color(conf.menu_symbol_color))) : user_color(conf.menu_symbol_color); //color 8Bit=Hintergrund 8Bit=Vordergrund
+            imenu_disabled = isDisabled(imenu);
+            if (imenu_disabled)
+            {
+                twoColors base_cl = user_color(conf.menu_color);
+                color bg_dis = BG_COLOR(base_cl);
+                color fg_dis = (bg_dis == COLOR_GREY) ? COLOR_GREY_DK : COLOR_GREY;
+                cl = MAKE_COLOR(bg_dis, fg_dis);
+                cl_symbol = MAKE_COLOR(BG_COLOR(user_color(conf.menu_symbol_color)), fg_dis);
+            }
+            else
+            {
+                cl = user_color((gui_menu_curr_item==imenu) ? conf.menu_cursor_color : conf.menu_color);
+                /*
+                * When cursor is over a symbol, force symbol background color to be the menu cursor color but
+                * keep the symbol color user defined.
+                * old method was to set the symbol color to the symbol background color when the cursor highlighted it.
+                * This method allows the user to have any symbol color and background color they want with the restriction
+                * that the symbol background color will match the rest of the line when the cursor highlights it.
+                * It creates a nice consistent look especially when the symbol color matches the menu text color.
+                * without this mod, there is no way to ever make the symbol color match the color of the rest of text menu line
+                * when the cursor highlights a line.
+                */
+                cl_symbol = (gui_menu_curr_item==imenu) ? MAKE_COLOR(BG_COLOR(cl),FG_COLOR(user_color(conf.menu_symbol_color))) : user_color(conf.menu_symbol_color); //color 8Bit=Hintergrund 8Bit=Vordergrund
+            }
 
             xx = x;
 

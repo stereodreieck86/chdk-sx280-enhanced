@@ -28,6 +28,7 @@
 #define MENUITEM_F_MAX          0x0040
 #define MENUITEM_F_MINMAX       0x0060
 #define MENUITEM_F_EVEN         0x0800  // Allow only even values
+#define MENUITEM_F_DISABLED     0x0080  // Disabled menu item (grayed out, non-selectable)
 
 // Value, which specify specific kind of argument
 #define MENUITEM_ARG_MASK       0x0300
@@ -106,6 +107,7 @@ extern CMenu* get_curr_menu();
 
 extern void gui_menu_back();
 extern void gui_activate_sub_menu(CMenu *sub_menu);
+extern int gui_menu_item_disabled(const CMenuItem *mi);
 //-------------------------------------------------------------------
 
 extern gui_handler menuGuiHandler;
