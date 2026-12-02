@@ -63,7 +63,8 @@
     -75055, 1000000,  440444, 1000000,  11367, 1000000, \
      -5801, 1000000,   71589, 1000000, 118914, 1000000
 
-    #define cam_CalibrationIlluminant1          17
+    #undef  cam_CalibrationIlluminant1
+    #define cam_CalibrationIlluminant1          1       // Daylight (r6354 fix)
 
     #define CAM_JPEG_WIDTH                      4000
     #define CAM_JPEG_HEIGHT                     3000
@@ -82,7 +83,7 @@
     #define CAM_EXT_TV_RANGE                    1
 
     #undef  CAM_HAS_ERASE_BUTTON
-    #define CAM_SHOW_OSD_IN_SHOOT_MENU          1
+    #undef  CAM_SHOW_OSD_IN_SHOOT_MENU
 
     #define DRAW_ON_ACTIVE_BITMAP_BUFFER_ONLY   1           // Draw pixels on active bitmap buffer only.
     //#undef  CAM_USES_ASPECT_CORRECTION
@@ -106,19 +107,19 @@
 
     #define CAM_ZEBRA_NOBUF                     1
 
-    //#define CAM_QUALITY_OVERRIDE                1
+    #define CAM_QUALITY_OVERRIDE                1
 
     #undef  CAMERA_MIN_DIST
     #define CAMERA_MIN_DIST                     100         // Override min subject distance
     #undef  CAMERA_MAX_DIST
     #define CAMERA_MAX_DIST                     1550000     // Override max subject distance; manually checked up to 1550388, with MF max 1369863 (double step)
 
-// sx280 has GPS, but full support is not enabled
+// sx280 has GPS (playback JPEG GPS struct camera_jpeg_current_gps() is not mapped yet; LANG_MENU_GPS_NAVI_SHOW disabled in GUI)
 #if PLATFORMID == 12895
-    //#define CAM_HAS_GPS                         1
+    #define CAM_HAS_GPS                         1
 #endif
 
-    //#define CAM_CHDK_HAS_EXT_VIDEO_TIME         1
+    #define CAM_CHDK_HAS_EXT_VIDEO_TIME         1
     #define CAM_SIMPLE_MOVIE_STATUS             1
 
     #undef  CAM_USB_EVENTID
@@ -139,6 +140,8 @@
 
     #define CAM_SD_OVER_IN_AF  1
     #define CAM_SD_OVER_IN_MF  1
+
+    #define CAM_CLEAN_OVERLAY                   1   // Native XIMR palette blanking verified in 102B ROM (palette_control 0x12a94, SetActivePalette 0xfc2b0f18)
 
 // sx270 shares same firmware + CHDK source but does not have WIFI hardware
 #if PLATFORMID != 12896
