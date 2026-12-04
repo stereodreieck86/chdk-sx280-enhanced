@@ -27,15 +27,20 @@ typedef struct FILE_S {
     // ...name
 } FILE;
 
-extern FILE *fopen(const char *filename, const char *mode);
-extern long fclose(FILE *f);
-extern long fread(void *buf, long elsize, long count, FILE *f);
-extern long fwrite(const void *buf, long elsize, long count, FILE *f);
-extern long fseek(FILE *file, long offset, long whence);
-extern long fflush(FILE *file);
-extern long feof(FILE *file);
-extern long ftell(FILE *file);
-extern char *fgets(char *buf, int n, FILE *f);
+#ifdef CHDK_MODULE_CODE
+#define LONG_CALL __attribute__((long_call))
+#else
+#define LONG_CALL
+#endif
+
+extern FILE *fopen(const char *filename, const char *mode) LONG_CALL;
+extern long fclose(FILE *f) LONG_CALL;
+extern long fread(void *buf, long elsize, long count, FILE *f) LONG_CALL;
+extern long fwrite(const void *buf, long elsize, long count, FILE *f) LONG_CALL;
+extern long fseek(FILE *file, long offset, long whence) LONG_CALL;
+extern long fflush(FILE *file) LONG_CALL;
+extern long feof(FILE *file) LONG_CALL;
+extern char *fgets(char *buf, int n, FILE *f) LONG_CALL;
 
 #define ftell(f) (f ? (long)f->pos : -1)
 

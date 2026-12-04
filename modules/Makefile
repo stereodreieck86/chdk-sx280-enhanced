@@ -4,7 +4,7 @@ include $(topdir)makefile_modules.inc
 
 SUBDIRS=$(llua) $(lubasic) $(larmutil) $(llang) $(lfont) $(lcore) $(llibc)
 
-CFLAGS+=-fno-reorder-functions -mlong-calls -I$(llua)
+CFLAGS+=-fno-reorder-functions -fno-optimize-sibling-calls -mlong-calls -I$(llua)
 
 LDOPTS=-nostdlib -Wl,--allow-shlib-undefined -Wl,-T,$(tools)/link-boot.ld -Wl,-N,-Ttext,0x24 -r -Wl,-d
 
