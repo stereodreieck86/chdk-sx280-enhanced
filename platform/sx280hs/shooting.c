@@ -141,12 +141,12 @@ const CapturemodeMap modemap[] = {
 { MODE_SMART_SHUTTER        ,16943 }, // smart shutter, smile detection
 { MODE_WINK_SELF_TIMER      ,16944 }, // smart shutter, wink self timer
 { MODE_NIGHT_SCENE | MODE_DISABLE_RAW ,16947 }, // handheld night scene
-{ MODE_AUTO | MODE_DISABLE_RAW ,32768 },
+{ MODE_AUTO                  ,32768 },
 { MODE_M                    ,32769 },
 { MODE_AV                   ,32770 },
 { MODE_TV                   ,32771 },
 { MODE_P                    ,32772 },
-{ MODE_HYBRID_AUTO | MODE_DISABLE_RAW ,32784 },
+{ MODE_HYBRID_AUTO          ,32784 },
 { MODE_DISCREET             ,32823 },
 { MODE_SPORTS | MODE_DISABLE_RAW ,33287 },
 { MODE_STITCH               ,33293 }, // stitch, unofficial, may crash
