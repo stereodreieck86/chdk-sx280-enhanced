@@ -11,7 +11,7 @@ AR=$(CROSS_COMPILE)ar
 RANLIB=$(CROSS_COMPILE)ranlib
 SIZE=$(CROSS_COMPILE)size
 
-CFLAGS=
+CFLAGS+=
 
 GCC_VERSION=$(shell $(CC) -dumpversion)
 GCC_VERSION_MAJOR=$(firstword $(subst ., ,$(GCC_VERSION)))
