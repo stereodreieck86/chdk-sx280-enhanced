@@ -445,6 +445,8 @@ signed char histo_layouts[8][5] = {
 
 void gui_osd_draw_histo(int is_osd_edit)
 {
+    static int last_draw_x = 0, last_draw_y = 0;
+
     if (is_osd_edit ||
         ((camera_info.state.mode_play || !camera_info.state.mode_video) &&
          (
@@ -470,12 +472,47 @@ void gui_osd_draw_histo(int is_osd_edit)
         histogram_drawn &= (HDRAW_MAG | HDRAW_EXP);
 
         int i;
-        int x = conf.histo_pos.x, y = conf.histo_pos.y, w, h;
+
+        // Compute total bounding box of the selected histogram layout so multi-row
+        // layouts (e.g. Y all, RGB all, R/G/B) are shifted as a unit without
+        // overlapping sub-boxes or clipping past the display edges.
+        int total_w = 0, total_h = 0, row_w = 0;
+        for (i = 0; i < 5 && histo_layouts[conf.histo_layout][i] >= 0; i += 1) {
+            int l = histo_layouts[conf.histo_layout][i];
+            int bw = (l & LAYOUT_SMALL) ? HISTO_WIDTH / 2 : HISTO_WIDTH;
+            int bh = (l & LAYOUT_SMALL) ? HISTO_HEIGHT / 2 : HISTO_HEIGHT;
+            if ((l & LAYOUT_SMALL) && (i & 1)) {
+                row_w += bw + 1;
+            } else {
+                int cur_w = row_w + bw + 2;
+                if (cur_w > total_w) total_w = cur_w;
+                row_w = 0;
+                total_h += bh + 1;
+            }
+        }
+        if (total_h > 0) total_h += 1; // bottom border pixel (y+1+h inclusive)
+
+        int base_x = conf.histo_pos.x;
+        int base_y = conf.histo_pos.y;
+        if (base_x + total_w > camera_screen.width)
+            base_x = camera_screen.width - total_w;
+        if (base_x < 0)
+            base_x = 0;
+        if (base_y + total_h > camera_screen.height)
+            base_y = camera_screen.height - total_h;
+        if (base_y < 0)
+            base_y = 0;
+
+        last_draw_x = base_x;
+        last_draw_y = base_y;
+
+        int x = base_x, y = base_y, w, h;
         for (i = 0; i < 5 && histo_layouts[conf.histo_layout][i] >= 0; i += 1) {
             int l = histo_layouts[conf.histo_layout][i];
             // Size
             w = (l & LAYOUT_SMALL) ? HISTO_WIDTH / 2 : HISTO_WIDTH;
             h = (l & LAYOUT_SMALL) ? HISTO_HEIGHT / 2 : HISTO_HEIGHT;
+
             // Draw histogram type
             if (l & LAYOUT_BLEND)
                 gui_osd_draw_blended_histo(x, y);
@@ -492,7 +529,7 @@ void gui_osd_draw_histo(int is_osd_edit)
             if ((l & LAYOUT_SMALL) && (i & 1)) {
                 x += (w + 1);
             } else {
-                x = conf.histo_pos.x;
+                x = base_x;
                 y += (h + 1);
                 histogram_drawn += (h + 1);
             }
@@ -502,22 +539,22 @@ void gui_osd_draw_histo(int is_osd_edit)
         {
             if (under_exposed)
             {
-                draw_ellipse(conf.histo_pos.x+HISTO_DOT_PAD, conf.histo_pos.y+HISTO_DOT_PAD,
+                draw_ellipse(base_x+HISTO_DOT_PAD, base_y+HISTO_DOT_PAD,
                              HISTO_DOT_SIZE, HISTO_DOT_SIZE, cl_over, DRAW_FILLED);
             }
             if (over_exposed)
             {
-                draw_ellipse(conf.histo_pos.x+HISTO_WIDTH-HISTO_DOT_PAD, conf.histo_pos.y+HISTO_DOT_PAD,
+                draw_ellipse(base_x+HISTO_WIDTH-HISTO_DOT_PAD, base_y+HISTO_DOT_PAD,
                              HISTO_DOT_SIZE, HISTO_DOT_SIZE, cl_over, DRAW_FILLED);
             }
         }
 
         if ((conf.show_overexp ) && camera_info.state.is_shutter_half_press && (under_exposed || over_exposed)) {
-            draw_string(conf.histo_pos.x+HISTO_WIDTH-FONT_WIDTH*3, conf.histo_pos.y-FONT_HEIGHT, "EXP", hc);
+            draw_string(base_x+HISTO_WIDTH-FONT_WIDTH*3, base_y-FONT_HEIGHT, "EXP", hc);
             histogram_drawn |= HDRAW_EXP;
         } else if (histogram_drawn & HDRAW_EXP) {
-            draw_rectangle(conf.histo_pos.x+HISTO_WIDTH-FONT_WIDTH*3, conf.histo_pos.y-FONT_HEIGHT, 
-                           conf.histo_pos.x+HISTO_WIDTH, conf.histo_pos.y-1, MAKE_COLOR(COLOR_TRANSPARENT, COLOR_TRANSPARENT), RECT_BORDER0|DRAW_FILLED);
+            draw_rectangle(base_x+HISTO_WIDTH-FONT_WIDTH*3, base_y-FONT_HEIGHT,
+                           base_x+HISTO_WIDTH, base_y-1, MAKE_COLOR(COLOR_TRANSPARENT, COLOR_TRANSPARENT), RECT_BORDER0|DRAW_FILLED);
             histogram_drawn ^= HDRAW_EXP;
         }
 
@@ -526,11 +563,11 @@ void gui_osd_draw_histo(int is_osd_edit)
             if (histo_magnification) {
                 char osd_buf[20];
                 sprintf(osd_buf, " %d.%02dx ", histo_magnification/100, histo_magnification%100);
-                draw_string(conf.histo_pos.x, conf.histo_pos.y-FONT_HEIGHT, osd_buf, hc);
+                draw_string(base_x, base_y-FONT_HEIGHT, osd_buf, hc);
                 histogram_drawn |= HDRAW_MAG;
             } else if (histogram_drawn & HDRAW_MAG) {
-                draw_rectangle(conf.histo_pos.x, conf.histo_pos.y-FONT_HEIGHT, 
-                               conf.histo_pos.x+8*FONT_WIDTH, conf.histo_pos.y-1, MAKE_COLOR(COLOR_TRANSPARENT, COLOR_TRANSPARENT), RECT_BORDER0|DRAW_FILLED);
+                draw_rectangle(base_x, base_y-FONT_HEIGHT,
+                               base_x+8*FONT_WIDTH, base_y-1, MAKE_COLOR(COLOR_TRANSPARENT, COLOR_TRANSPARENT), RECT_BORDER0|DRAW_FILLED);
                 histogram_drawn ^= HDRAW_MAG;
             }
         }
@@ -539,8 +576,8 @@ void gui_osd_draw_histo(int is_osd_edit)
     {
         // Erase all histogram elements including magnification and 'EXP' warning. Not needed in osd editor
         if (!is_osd_edit)
-            draw_rectangle(conf.histo_pos.x, conf.histo_pos.y-FONT_HEIGHT, 
-                           conf.histo_pos.x+HISTO_WIDTH+2, conf.histo_pos.y+(histogram_drawn&0xFFF), MAKE_COLOR(COLOR_TRANSPARENT, COLOR_TRANSPARENT), RECT_BORDER0|DRAW_FILLED);
+            draw_rectangle(last_draw_x, last_draw_y-FONT_HEIGHT,
+                           last_draw_x+HISTO_WIDTH+2, last_draw_y+(histogram_drawn&0xFFF), MAKE_COLOR(COLOR_TRANSPARENT, COLOR_TRANSPARENT), RECT_BORDER0|DRAW_FILLED);
         histogram_drawn = 0;
     }
 }
